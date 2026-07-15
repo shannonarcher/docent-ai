@@ -19,6 +19,7 @@ export type Registry = {
 export function createRegistry(): Registry {
   const capabilities = new Map<string, Capability>();
   const actions = new Map<string, GuidableAction>();
+  const actionRefCounts = new Map<string, number>();
   const resolvers = new Map<string, () => Element | null>();
   const listeners = new Set<() => void>();
 
@@ -37,11 +38,22 @@ export function createRegistry(): Registry {
     },
     registerAction(action, element) {
       actions.set(action.id, action);
-      if (element) resolvers.set(action.id, element);
+      actionRefCounts.set(action.id, (actionRefCounts.get(action.id) ?? 0) + 1);
+      let hadResolver = false;
+      if (element) {
+        resolvers.set(action.id, element);
+        hadResolver = true;
+      }
       notify();
       return () => {
-        actions.delete(action.id);
-        resolvers.delete(action.id);
+        const next = (actionRefCounts.get(action.id) ?? 1) - 1;
+        if (next <= 0) {
+          actionRefCounts.delete(action.id);
+          actions.delete(action.id);
+        } else {
+          actionRefCounts.set(action.id, next);
+        }
+        if (hadResolver) resolvers.delete(action.id);
         notify();
       };
     },

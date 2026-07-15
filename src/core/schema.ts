@@ -1,5 +1,12 @@
 import { z } from "zod";
 
+export const chatMessageSchema = z.object({
+  role: z.enum(["user", "assistant"]),
+  content: z.string(),
+});
+
+export type ChatMessage = z.infer<typeof chatMessageSchema>;
+
 export const guidedStepSchema = z.object({
   actionId: z.string().min(1),
   instruction: z.string().min(1),
@@ -16,6 +23,65 @@ export const tourPlanSchema = z.object({
 });
 
 export type TourPlanSchema = z.infer<typeof tourPlanSchema>;
+
+export const agentReplySchema = z.discriminatedUnion("kind", [
+  z.object({
+    kind: z.literal("chat"),
+    reply: z.string().min(1),
+  }),
+  z.object({
+    kind: z.literal("tour"),
+    reply: z.string().min(1),
+    plan: tourPlanSchema,
+  }),
+]);
+
+export type AgentReply = z.infer<typeof agentReplySchema>;
+
+export const agentReplyJsonSchema = {
+  type: "object",
+  additionalProperties: false,
+  required: ["kind", "reply"],
+  properties: {
+    kind: {
+      type: "string",
+      enum: ["chat", "tour"],
+      description:
+        "'chat' when the user is asking a question, chatting, or requesting information. 'tour' when the user is asking to be walked through performing an action.",
+    },
+    reply: {
+      type: "string",
+      description:
+        "Short natural-language message shown in the chat. For 'tour' replies, describe the tour you're about to run in one sentence.",
+    },
+    plan: {
+      type: "object",
+      description: "Required only when kind is 'tour'. Must match the TourPlan schema.",
+      additionalProperties: false,
+      required: ["intent", "parameters", "preconditions", "steps"],
+      properties: {
+        intent: { type: "string" },
+        parameters: { type: "object", additionalProperties: true },
+        preconditions: { type: "array", items: { type: "string" } },
+        steps: {
+          type: "array",
+          items: {
+            type: "object",
+            additionalProperties: false,
+            required: ["actionId", "instruction"],
+            properties: {
+              actionId: { type: "string" },
+              instruction: { type: "string" },
+              parameters: { type: "object", additionalProperties: true },
+              fallbackActionId: { type: "string" },
+            },
+          },
+        },
+        cannotProceedReason: { type: "string" },
+      },
+    },
+  },
+} as const;
 
 export const tourPlanJsonSchema = {
   type: "object",

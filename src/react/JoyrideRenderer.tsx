@@ -1,5 +1,19 @@
 import * as React from "react";
 import type { EngineRenderer, EngineRendererStep } from "../core/engine";
+import type { GuidableActionKind, TooltipPlacement } from "../core/types";
+
+function defaultPlacementForKind(kind?: GuidableActionKind): TooltipPlacement {
+  // "auto" lets joyride pick, but it often chooses to overlap the target when
+  // there's ambiguous space; prefer a side that's typically clear.
+  switch (kind) {
+    case "type":
+      return "top";
+    case "select":
+      return "right";
+    default:
+      return "right";
+  }
+}
 
 type LazyJoyride = React.ComponentType<any>;
 
@@ -57,12 +71,15 @@ export function useJoyrideRenderer(opts?: {
 
   const steps = React.useMemo(() => {
     if (!current) return [];
+    const placement =
+      current.action.placement ?? defaultPlacementForKind(current.action.kind);
     return [
       {
         target: current.target as HTMLElement,
         content: current.step.instruction,
         disableBeacon: true,
-        placement: "auto" as const,
+        placement,
+        hideFooter: true,
       },
     ];
   }, [current]);
@@ -78,6 +95,13 @@ export function useJoyrideRenderer(opts?: {
 
   const element = current && Joyride ? (
     <Joyride
+      // Remount joyride per step. React-Joyride caches spotlight geometry
+      // relative to the previous target, so swapping `steps[0].target` in
+      // place lands the tooltip on the new element but the spotlight (and
+      // sometimes the tooltip arrow) can stay anchored to the old one — most
+      // visibly when the previous target unmounts, or the next target is
+      // inside a modal that just opened.
+      key={`${current.step.actionId}:${current.index}`}
       steps={steps}
       run
       stepIndex={0}
@@ -85,7 +109,7 @@ export function useJoyrideRenderer(opts?: {
       disableScrolling={opts?.disableScrolling ?? false}
       disableOverlayClose
       hideBackButton
-      hideCloseButton={false}
+      hideCloseButton
       showSkipButton={false}
       spotlightClicks
       callback={handleCallback}
@@ -93,7 +117,12 @@ export function useJoyrideRenderer(opts?: {
         options: {
           zIndex: 10_000,
           primaryColor: "#0f172a",
+          overlayColor: "rgba(15, 23, 42, 0.35)",
         },
+        buttonNext: { display: "none" },
+        buttonBack: { display: "none" },
+        buttonClose: { display: "none" },
+        buttonSkip: { display: "none" },
       }}
     />
   ) : null;

@@ -104,7 +104,30 @@ Lazy-loads react-joyride and returns `{ renderer, element }`. The renderer is dr
 
 ### `useTour({ renderer })`
 
-Returns `{ ask, cancel, advance, state, plan, lastRejection, isPlanning }`. Call `ask({ prompt, context? })` to plan + start the tour.
+Returns `{ ask, revise, replay, saveCurrent, cancel, advance, state, plan, lastRejection, isPlanning, isRevising }`.
+
+- `ask({ prompt, context? })` — plan a new tour from a natural-language request and start running it.
+- `revise({ instruction, focusStepIndex? })` — hand the current plan back to the LLM with a change instruction. Pass `focusStepIndex` to constrain the reviser to a single step; every other step is preserved verbatim.
+- `replay({ saved, onDriftReplan? })` — run a `SavedTour` without hitting the LLM. If any `actionId` in the saved plan is no longer registered (UI drift), the promise resolves `{ ok: false, reason: "registry_drift:..." }` unless you provide `onDriftReplan` to fall back to fresh planning.
+- `saveCurrent({ name, description?, id? })` — persist the current `TourPlan` via the store configured on the provider.
+
+### `useSavedTours()`
+
+Returns `{ tours, refresh, remove }` for building a library UI. Auto-refreshes when the store implements `subscribe`.
+
+### `TourStore`
+
+```ts
+interface TourStore {
+  list(): Promise<SavedTour[]>;
+  get(id: string): Promise<SavedTour | null>;
+  save(input: SavedTourInput & { id?: string }): Promise<SavedTour>;
+  delete(id: string): Promise<void>;
+  subscribe?(listener: () => void): () => void;
+}
+```
+
+The library ships `createLocalStorageTourStore()`. Real apps implement `TourStore` against their own database.
 
 ### `LLMClient`
 
@@ -128,13 +151,29 @@ pnpm demo
 # open http://localhost:5173
 ```
 
-You'll be asked for an OpenRouter key on first load. The demo scenario:
+Add `?mock` to the URL to skip the OpenRouter key entry and drive the demo against a canned plan — handy for screencasts, offline runs, and CI:
 
-> You are **James Whitaker**, a newly authorized inspector at *Precision Rotors*, an FAA Part-145 repair station. A technician has finished an overhaul on a Hartzell HC-C2YR fuel pump. Issue an FAA Form 8130-3 with EASA dual release, referencing the work order in Block 12, signed with your inspector authorization number.
+```
+http://localhost:5173/?mock
+```
 
-Ask the assistant panel: *"Issue an 8130-3 for this pump with EASA dual release. My inspector authorization is IA-12345."* — the tour highlights each control in order.
+### Deploying the demo to GitHub Pages
 
-Try an off-story request (*"delete this work order"*) and the planner returns `cannotProceedReason` instead of starting anything, because no delete capability is registered.
+Pushing to `main` runs `.github/workflows/deploy-demo.yml` which builds the demo with the repo name as the base path and publishes it to GitHub Pages. In the repo Settings → Pages, set the source to *GitHub Actions*. The live URL will be `https://<owner>.github.io/<repo>/`, with the mock route at `https://<owner>.github.io/<repo>/?mock`.
+
+You'll be asked for an OpenRouter key on first load. The demo ships two sample apps you can switch between in the left nav:
+
+**AeroTag** — an FAA Part-145 repair station work-order screen. Three tour-worthy flows: issue an 8130-3 release, log a nonroutine finding, and return the work order to the technician. Same Actions menu; the planner routes based on how you ask.
+
+**PixelForge** — a Photoshop-style raster editor mock. Menu bar (File / Image / Layer / Select / Filter), left toolbar, layers panel with blend mode and opacity, adjustment dialogs. Twenty-odd capabilities registered: exposure, levels, curves, hue/saturation, color balance, layer masks, duplicate/delete, blend modes, blur, sharpen, denoise, subject/color-range selection, crop, rotate, PNG/JPEG export. Every action just fires a toast — but the tour finds the right menu path.
+
+Try the suggestion buttons in the assistant panel — or type your own request. Off-topic prompts get a chat reply instead of a tour, because the planner is instructed to return `kind: "chat"` when no combination of registered actions matches.
+
+Once a tour is planned you can:
+
+- **Save it.** Click "Save" and the tour is stored (localStorage in the demo). It appears in the *Saved tours* list and can be re-run against future work orders with no LLM call.
+- **Revise it.** "Revise with AI" applies a natural-language edit to the whole plan; the per-step "Edit" button constrains the LLM to just that step. Both go through the same schema and registry guardrails as fresh planning.
+- **Replay it.** Clicking "Replay" on a saved tour skips the LLM entirely. If the app's UI has drifted since save time, the demo tells you the tour is stale and offers to plan a new one.
 
 ## Adding a provider
 

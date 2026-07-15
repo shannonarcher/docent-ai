@@ -17,6 +17,7 @@ export function Guidable({
   kind,
   route,
   completionEvent,
+  placement,
   as = "span",
   className,
   style,
@@ -26,19 +27,21 @@ export function Guidable({
   const ref = React.useRef<HTMLElement | null>(null);
 
   React.useEffect(() => {
-    const unregister = registry.registerAction(
-      {
-        id,
-        capabilityId,
-        description,
-        kind,
-        route,
-        completionEvent,
-      },
-      () => ref.current,
-    );
+    // If the action is already declared in a static manifest via useActions,
+    // preserve its metadata and only attach the element resolver.
+    const existing = registry.getAction(id);
+    const action: GuidableAction = existing ?? {
+      id,
+      capabilityId,
+      description,
+      kind,
+      route,
+      completionEvent,
+      placement,
+    };
+    const unregister = registry.registerAction(action, () => ref.current);
     return unregister;
-  }, [registry, id, capabilityId, description, kind, route, completionEvent]);
+  }, [registry, id, capabilityId, description, kind, route, completionEvent, placement]);
 
   const Wrapper = as as React.ElementType;
   return (

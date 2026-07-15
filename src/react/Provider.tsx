@@ -1,10 +1,12 @@
 import * as React from "react";
 import { createCompletionEventBus, type CompletionEventBus } from "../core/events";
 import { createRegistry, type Registry } from "../core/registry";
+import type { TourStore } from "../core/store";
 import type { LLMClient, TourEvent } from "../core/types";
 
 export type AIJoyrideProviderProps = {
   client: LLMClient;
+  store?: TourStore;
   onEvent?: (event: TourEvent) => void;
   getCurrentRoute?: () => string;
   getCurrentContext?: () => Record<string, unknown> | undefined;
@@ -16,6 +18,7 @@ export type AIJoyrideContextValue = {
   registry: Registry;
   bus: CompletionEventBus;
   client: LLMClient;
+  store?: TourStore;
   emit: (event: TourEvent) => void;
   getCurrentRoute?: () => string;
   getCurrentContext?: () => Record<string, unknown> | undefined;
@@ -26,6 +29,7 @@ const AIJoyrideContext = React.createContext<AIJoyrideContextValue | null>(null)
 
 export function AIJoyrideProvider({
   client,
+  store,
   onEvent,
   getCurrentRoute,
   getCurrentContext,
@@ -42,12 +46,13 @@ export function AIJoyrideProvider({
       registry,
       bus,
       client,
+      store,
       emit: (e) => emitRef.current?.(e),
       getCurrentRoute,
       getCurrentContext,
       getUserRole,
     }),
-    [registry, bus, client, getCurrentRoute, getCurrentContext, getUserRole],
+    [registry, bus, client, store, getCurrentRoute, getCurrentContext, getUserRole],
   );
 
   return (

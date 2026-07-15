@@ -1,6 +1,18 @@
-import { buildPlannerMessages } from "../core/planner";
-import { tourPlanJsonSchema, tourPlanSchema } from "../core/schema";
-import type { LLMClient, PlannerInput, TourPlan } from "../core/types";
+import { buildAgentMessages, buildPlannerMessages, buildReviserMessages } from "../core/planner";
+import {
+  agentReplyJsonSchema,
+  agentReplySchema,
+  tourPlanJsonSchema,
+  tourPlanSchema,
+} from "../core/schema";
+import type {
+  AgentInput,
+  AgentReplyResult,
+  LLMClient,
+  PlannerInput,
+  ReviseInput,
+  TourPlan,
+} from "../core/types";
 
 export type StructuredOutputMode = "response_format" | "tool" | "prompt_only";
 
@@ -29,31 +41,66 @@ export function createOpenAICompatClient(opts: OpenAICompatClientOptions): LLMCl
     ...(opts.headers ?? {}),
   };
 
+  const runStructured = async (
+    messages: Array<{ role: "system" | "user" | "assistant"; content: string }>,
+    schemaName: string,
+    jsonSchema: unknown,
+    callOpts: { signal?: AbortSignal } | undefined,
+  ): Promise<unknown> => {
+    const body = buildRequestBody({
+      model: opts.model,
+      temperature: opts.temperature ?? 0,
+      messages,
+      structuredOutput,
+      schemaName,
+      jsonSchema,
+    });
+
+    const res = await doFetch(`${baseUrl}/chat/completions`, {
+      method: "POST",
+      headers: commonHeaders,
+      body: JSON.stringify(body),
+      signal: callOpts?.signal ?? null,
+    });
+
+    if (!res.ok) {
+      const text = await safeText(res);
+      throw new Error(`llm_request_failed: ${res.status} ${res.statusText} ${text}`);
+    }
+
+    const json = (await res.json()) as ChatCompletion;
+    return extractStructuredJson(json, structuredOutput);
+  };
+
+  const runTourCompletion = async (
+    messages: Array<{ role: "system" | "user"; content: string }>,
+    callOpts: { signal?: AbortSignal } | undefined,
+  ): Promise<TourPlan> => {
+    const raw = await runStructured(messages, "tour_plan", tourPlanJsonSchema, callOpts);
+    const parsed = tourPlanSchema.safeParse(raw);
+    if (!parsed.success) {
+      throw new Error(
+        `llm_response_invalid: ${parsed.error.issues.map((i) => i.message).join("; ")}`,
+      );
+    }
+    return parsed.data;
+  };
+
   return {
     async planTour(input: PlannerInput, callOpts): Promise<TourPlan> {
-      const messages = buildPlannerMessages(input);
-      const body = buildRequestBody({
-        model: opts.model,
-        temperature: opts.temperature ?? 0,
-        messages,
-        structuredOutput,
-      });
-
-      const res = await doFetch(`${baseUrl}/chat/completions`, {
-        method: "POST",
-        headers: commonHeaders,
-        body: JSON.stringify(body),
-        signal: callOpts?.signal ?? null,
-      });
-
-      if (!res.ok) {
-        const text = await safeText(res);
-        throw new Error(`llm_request_failed: ${res.status} ${res.statusText} ${text}`);
-      }
-
-      const json = (await res.json()) as ChatCompletion;
-      const raw = extractStructuredJson(json, structuredOutput);
-      const parsed = tourPlanSchema.safeParse(raw);
+      return runTourCompletion(buildPlannerMessages(input), callOpts);
+    },
+    async revisePlan(input: ReviseInput, callOpts): Promise<TourPlan> {
+      return runTourCompletion(buildReviserMessages(input), callOpts);
+    },
+    async runAgent(input: AgentInput, callOpts): Promise<AgentReplyResult> {
+      const raw = await runStructured(
+        buildAgentMessages(input),
+        "agent_reply",
+        agentReplyJsonSchema,
+        callOpts,
+      );
+      const parsed = agentReplySchema.safeParse(raw);
       if (!parsed.success) {
         throw new Error(
           `llm_response_invalid: ${parsed.error.issues.map((i) => i.message).join("; ")}`,
@@ -78,8 +125,10 @@ type ChatCompletion = {
 function buildRequestBody(args: {
   model: string;
   temperature: number;
-  messages: Array<{ role: "system" | "user"; content: string }>;
+  messages: Array<{ role: "system" | "user" | "assistant"; content: string }>;
   structuredOutput: StructuredOutputMode;
+  schemaName: string;
+  jsonSchema: unknown;
 }) {
   const base = {
     model: args.model,
@@ -93,26 +142,26 @@ function buildRequestBody(args: {
       response_format: {
         type: "json_schema",
         json_schema: {
-          name: "tour_plan",
+          name: args.schemaName,
           strict: true,
-          schema: tourPlanJsonSchema,
+          schema: args.jsonSchema,
         },
       },
     };
   }
 
   if (args.structuredOutput === "tool") {
+    const toolName = `emit_${args.schemaName}`;
     return {
       ...base,
-      tool_choice: { type: "function", function: { name: "emit_tour_plan" } },
+      tool_choice: { type: "function", function: { name: toolName } },
       tools: [
         {
           type: "function",
           function: {
-            name: "emit_tour_plan",
-            description:
-              "Emit the final TourPlan for the user's request. Call this exactly once.",
-            parameters: tourPlanJsonSchema,
+            name: toolName,
+            description: `Emit the ${args.schemaName} response. Call this exactly once.`,
+            parameters: args.jsonSchema,
           },
         },
       ],

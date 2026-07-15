@@ -1,12 +1,13 @@
 import type { CompletionEventBus, TourEventEmitter } from "./events";
 import { waitForElement } from "./dom";
 import type { Registry } from "./registry";
-import type { EngineState, GuidedStep, TourPlan } from "./types";
+import type { EngineState, GuidableAction, GuidedStep, TourPlan } from "./types";
 
 export type EngineRendererStep = {
   index: number;
   step: GuidedStep;
   target: Element;
+  action: GuidableAction;
 };
 
 export interface EngineRenderer {
@@ -108,7 +109,7 @@ export function createEngine({
         }
 
         const startedAt = performance.now();
-        renderer.onStep({ index: i, step, target });
+        renderer.onStep({ index: i, step, target, action });
 
         try {
           await new Promise<void>((resolve, reject) => {
