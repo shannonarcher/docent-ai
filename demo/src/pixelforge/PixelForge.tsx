@@ -1,5 +1,5 @@
 import * as React from "react";
-import { Guidable } from "ai-joyride/react";
+import { Guidable } from "docent-ai/react";
 import { useAeroTagBus as useBus } from "../bus";
 import { ToastProvider, useToast } from "./Toast";
 

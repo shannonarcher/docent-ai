@@ -1,35 +1,50 @@
-# ai-joyride
+# docent-ai
 
-**AI-planned, capability-scoped guided tours for React apps, rendered with [react-joyride].**
+> **do·cent** /ˈdoʊ·sənt/ (noun) — a knowledgeable guide who walks you through an exhibit and explains what you're looking at, adapting to what you ask. From Latin *docent-*, "teaching."
 
-A user asks *"how do I issue an 8130-3 for this pump with EASA dual release?"* and your app runs a live tour that highlights the actual controls, in the actual order, in the actual UI they're looking at. The model never invents CSS selectors — it can only reference UI capabilities you've registered.
+**`docent-ai`** is a library for React apps that turns natural-language questions like *"how do I issue an 8130-3 for this pump?"* or *"brighten this image a bit"* into live, in-app tours that spotlight the actual controls, in the correct order, in the UI the user is looking at.
 
-Provider-agnostic. Any OpenAI-compatible endpoint works out of the box (Anthropic and OpenAI models via [OpenRouter], plus Groq / Together / local Ollama). Native adapters can be added without changing consumer code.
+The LLM doesn't invent selectors. It only references a catalog of capabilities and UI actions that your app registers up front. The runtime waits for each control to appear in the DOM, highlights it with [react-joyride], and advances when your app fires a completion event.
 
-## The idea
+You bring the LLM. You bring the UI. Docent is the guide.
 
-The library is three cooperating pieces:
+---
 
-1. **A capability registry** — each product capability (e.g. `workorder.issue_8130`) is declared with its natural-language intents, prerequisites, and permissions.
-2. **`<Guidable>` semantic UI actions** — components wrap the real controls with a stable id and a short description, so the planner can reference them by name instead of by selector.
-3. **A tour engine** — takes the LLM's plan, waits for each element to mount (handles portals/modals), drives react-joyride to highlight it, and advances when the app fires the completion event.
+## What it looks like
 
-The LLM's job is to map the user's message onto the registry it's given. If it references an id that's not in the registry, the plan is rejected before a single tooltip appears.
+<p align="center">
+  <em>The user types <strong>"brighten this a bit"</strong> and gets walked through Image → Adjustments → Exposure → the slider → Apply — with a natural chat reply in front and analytics events behind.</em>
+</p>
+
+## What it is
+
+Three cooperating pieces:
+
+1. **A capability + action registry.** You declare what your product can do (`workorder.issue_8130`, `image.exposure`) with a few example user phrasings, and you wrap real controls with `<Guidable id="…">` so the planner knows what to reference by name. The LLM never sees selectors.
+2. **A chat-first agent.** Every user message returns either `kind: "chat"` (a normal conversational reply) or `kind: "tour"` (a reply *plus* a structured `TourPlan`). The plan is Zod-validated and cross-checked against the registry before it runs — any hallucinated action id is rejected.
+3. **A runtime.** Waits for the target to mount (handles portals and modals via `MutationObserver`), tells [react-joyride] to spotlight it, and advances when your app emits the step's completion event — not when the user clicks "Next".
+
+The library is provider-agnostic. Ships with an OpenAI-compatible adapter that works out of the box with OpenRouter, Groq, Together, OpenAI, and any local endpoint that speaks `chat/completions`.
 
 ## Install
 
 ```sh
-pnpm add ai-joyride react-joyride zod
+pnpm add docent-ai react-joyride zod
 ```
 
-## Quickstart
+Peer deps: `react`, `react-dom`, `react-joyride`.
+
+## 60-second quickstart
 
 ```tsx
-import { AIJoyrideProvider, Guidable, useCapability, useJoyrideRenderer, useTour } from "ai-joyride/react";
-import { createOpenAICompatClient } from "ai-joyride/openai-compat";
+import {
+  DocentProvider, Guidable, useActions, useCapability,
+  useJoyrideRenderer, useTour,
+} from "docent-ai/react";
+import { createOpenAICompatClient } from "docent-ai/openai-compat";
 
 const client = createOpenAICompatClient({
-  apiKey: import.meta.env.VITE_OPENROUTER_KEY, // demo pattern only — see BYOK note
+  apiKey: import.meta.env.VITE_OPENROUTER_KEY,   // demo pattern — see BYOK note
   model: "anthropic/claude-sonnet-5",
   referer: window.location.origin,
   title: "My app",
@@ -37,34 +52,34 @@ const client = createOpenAICompatClient({
 
 export function App() {
   return (
-    <AIJoyrideProvider client={client} getCurrentRoute={() => location.pathname}>
-      <Capabilities />
+    <DocentProvider client={client} getCurrentRoute={() => location.pathname}>
+      <Registry />
       <WorkOrder />
       <Assistant />
-    </AIJoyrideProvider>
+    </DocentProvider>
   );
 }
 
-function Capabilities() {
+function Registry() {
   useCapability({
     id: "workorder.issue_8130",
     name: "Issue an FAA 8130-3 authorized release certificate",
     description: "Generate and sign an 8130-3 for a completed work order.",
-    intents: ["issue 8130", "8130-3 dual release", "release to service"],
-    requiredPermission: "inspector.authorized",
+    intents: ["issue 8130", "release to service", "certify this"],
   });
+  useActions([
+    { id: "workorder.actions.open", description: "Opens the Actions menu.",
+      kind: "click", completionEvent: "workorder.menu.opened" },
+    // …
+  ]);
   return null;
 }
 
 function WorkOrder() {
   return (
-    <Guidable
-      as="button"
-      id="workorder.actions.open"
-      description="Opens the Actions menu on the work order."
-      kind="click"
-      completionEvent="workorder.menu.opened"
-    >
+    <Guidable as="span" id="workorder.actions.open"
+              description="Opens the Actions menu."
+              kind="click" completionEvent="workorder.menu.opened">
       <button onClick={openMenu}>Actions ▾</button>
     </Guidable>
   );
@@ -75,7 +90,7 @@ function Assistant() {
   const tour = useTour({ renderer });
   return (
     <>
-      <button onClick={() => tour.ask({ prompt: "issue an 8130-3 with EASA dual release" })}>
+      <button onClick={() => tour.chat({ prompt: "issue an 8130-3" })}>
         Ask
       </button>
       {element}
@@ -84,66 +99,37 @@ function Assistant() {
 }
 ```
 
-## API
+That's the whole loop: **declare capabilities → wrap real controls → ask a question**.
 
-### `<AIJoyrideProvider client onEvent getCurrentRoute getCurrentContext getUserRole>`
+## API at a glance
 
-Wires an `LLMClient`, a capability/action registry, and a completion event bus into the tree.
+| | |
+|---|---|
+| `<DocentProvider client store onEvent getCurrentRoute getCurrentContext getUserRole>` | Wires the LLM, saved-tour store, and context callbacks into the tree. |
+| `useCapability(cap)` | Registers a product capability the LLM can match user intent to. |
+| `useAction(a)` / `useActions(as)` | Declares UI actions statically so the planner sees them even before their controls mount. |
+| `<Guidable id description kind completionEvent placement>` | Wraps a real control and attaches its DOM ref to the registered action. |
+| `useJoyrideRenderer()` | Lazy-loads react-joyride and returns `{ renderer, element }`. |
+| `useTour({ renderer })` | Returns `{ chat, ask, revise, replay, saveCurrent, cancel, state, plan, isPlanning, isRevising }`. |
+| `useSavedTours()` | List / delete tours in the configured `TourStore`. |
+| `createOpenAICompatClient({ apiKey, model, baseUrl?, referer?, title? })` | Any OpenAI-compatible endpoint (OpenRouter, Groq, Together, OpenAI, Ollama). |
+| `createLocalStorageTourStore()` | Reference `TourStore` for the demo. Swap in your own backend in real apps. |
 
-### `useCapability(cap: Capability)`
+## The four verbs
 
-Registers a product capability with the planner. Include `intents` (short natural-language phrases), optional `requiredPermission`, and `prerequisites` (other capability ids).
+**`chat(prompt)`** is chat-first. The LLM decides whether to answer conversationally or launch a tour. Every response is one of `{ kind: "chat", reply }` or `{ kind: "tour", reply, plan }`.
 
-### `<Guidable id description kind route completionEvent>`
+**`ask(prompt)`** forces the LLM to build a tour directly. Useful for a "Guide me through this" button or a slash-command.
 
-Wraps a real control with a stable id. The engine resolves it via a ref (preferred) and falls back to `[data-guide-id="..."]`. If you provide `completionEvent`, the engine waits for `bus.emit(completionEvent)` before advancing.
+**`revise(instruction, focusStepIndex?)`** takes the current plan back to the LLM with an edit ("also toggle EASA dual release", or "rephrase this step in plainer language"). The reviser is bound by the same registry guardrail.
 
-### `useJoyrideRenderer()`
+**`replay(saved)`** runs a `SavedTour` verbatim without hitting the LLM. Instant, deterministic, offline. Falls back to re-planning if the UI has drifted since the tour was saved.
 
-Lazy-loads react-joyride and returns `{ renderer, element }`. The renderer is driven by the engine; you place `{element}` once in the tree.
+## Bring your own key (BYOK) — demo only
 
-### `useTour({ renderer })`
+The demo takes the user's OpenRouter key in the browser, stores it in session/localStorage, and calls OpenRouter directly. **Don't do this in production.** Put the key behind a server-side proxy — the `LLMClient` interface is the exact seam that makes that swap a one-line change in your app.
 
-Returns `{ ask, revise, replay, saveCurrent, cancel, advance, state, plan, lastRejection, isPlanning, isRevising }`.
-
-- `ask({ prompt, context? })` — plan a new tour from a natural-language request and start running it.
-- `revise({ instruction, focusStepIndex? })` — hand the current plan back to the LLM with a change instruction. Pass `focusStepIndex` to constrain the reviser to a single step; every other step is preserved verbatim.
-- `replay({ saved, onDriftReplan? })` — run a `SavedTour` without hitting the LLM. If any `actionId` in the saved plan is no longer registered (UI drift), the promise resolves `{ ok: false, reason: "registry_drift:..." }` unless you provide `onDriftReplan` to fall back to fresh planning.
-- `saveCurrent({ name, description?, id? })` — persist the current `TourPlan` via the store configured on the provider.
-
-### `useSavedTours()`
-
-Returns `{ tours, refresh, remove }` for building a library UI. Auto-refreshes when the store implements `subscribe`.
-
-### `TourStore`
-
-```ts
-interface TourStore {
-  list(): Promise<SavedTour[]>;
-  get(id: string): Promise<SavedTour | null>;
-  save(input: SavedTourInput & { id?: string }): Promise<SavedTour>;
-  delete(id: string): Promise<void>;
-  subscribe?(listener: () => void): () => void;
-}
-```
-
-The library ships `createLocalStorageTourStore()`. Real apps implement `TourStore` against their own database.
-
-### `LLMClient`
-
-```ts
-interface LLMClient {
-  planTour(input: PlannerInput, opts?: { signal?: AbortSignal }): Promise<TourPlan>;
-}
-```
-
-The library ships one adapter (`ai-joyride/openai-compat`) and any other adapter is a thin object with a single method. Anthropic-native, OpenAI-native, and Gemini-native adapters can be added without touching consumers.
-
-## BYOK is a demo affordance
-
-The `AeroTag` demo takes the user's OpenRouter key in the browser, stores it in `sessionStorage` (or `localStorage` if they opt in), and calls OpenRouter directly. **Don't ship that in production.** In real apps, put the key behind a server-side proxy and give the client either a short-lived token or the ability to call your proxy.
-
-## Running the demo
+## Run the demos
 
 ```sh
 pnpm install
@@ -151,42 +137,61 @@ pnpm demo
 # open http://localhost:5173
 ```
 
-Add `?mock` to the URL to skip the OpenRouter key entry and drive the demo against a canned plan — handy for screencasts, offline runs, and CI:
+Two sample apps switchable in the left nav:
 
-```
-http://localhost:5173/?mock
-```
+- **AeroTag** — an FAA Part-145 repair station work-order screen. Three tour-worthy flows share the same Actions menu: *issue an 8130-3 release*, *log a nonroutine finding*, and *return the work order to the technician*. The planner routes by how you phrase the ask.
+- **PixelForge** — a Photoshop-style raster editor mock with 20+ registered capabilities across File / Image / Layer / Select / Filter menus, plus layer blend mode, opacity, and add-mask. Every action just fires a toast — but the tour finds the exact menu path.
 
-### Deploying the demo to GitHub Pages
+Add `?mock` to the URL to run offline against a canned LLM client — handy for screencasts, CI, and playing without a key.
 
-Pushing to `main` runs `.github/workflows/deploy-demo.yml` which builds the demo with the repo name as the base path and publishes it to GitHub Pages. In the repo Settings → Pages, set the source to *GitHub Actions*. The live URL will be `https://<owner>.github.io/<repo>/`, with the mock route at `https://<owner>.github.io/<repo>/?mock`.
+## Roadmap
 
-You'll be asked for an OpenRouter key on first load. The demo ships two sample apps you can switch between in the left nav:
+Docent's core value isn't the tour — it's that your product now has a **structured, machine-readable interface contract**. Everything on this roadmap consumes the same registry.
 
-**AeroTag** — an FAA Part-145 repair station work-order screen. Three tour-worthy flows: issue an 8130-3 release, log a nonroutine finding, and return the work order to the technician. Same Actions menu; the planner routes based on how you ask.
+### Near-term
 
-**PixelForge** — a Photoshop-style raster editor mock. Menu bar (File / Image / Layer / Select / Filter), left toolbar, layers panel with blend mode and opacity, adjustment dialogs. Twenty-odd capabilities registered: exposure, levels, curves, hue/saturation, color balance, layer masks, duplicate/delete, blend modes, blur, sharpen, denoise, subject/color-range selection, crop, rotate, PNG/JPEG export. Every action just fires a toast — but the tour finds the right menu path.
+- **Right-click "ask about this"** — a floating context menu that seeds the assistant with *"How do I use \<control name\>?"* pre-scoped to whatever the user right-clicked on. The registered `description` becomes the LLM's ground truth for the answer.
+- **Analytics event bus** — `<DocentProvider onEvent={…}>` already emits a typed stream (`planning_started`, `plan_ready`, `plan_rejected`, `step_started`, `step_completed`, `step_failed`, `tour_completed`, `tour_cancelled`). Ship a first-party sink for GA / PostHog / Segment / a plain webhook, plus a small dashboard component that summarises:
+  - Which capabilities users are asking about (and which they *can't* find on their own)
+  - Which steps fail most often (a great discoverability / copy problem detector)
+  - Time-to-completion per capability
+  - Off-topic prompts that returned `cannotProceedReason` — a running list of feature-request candidates the LLM has already pre-labelled
+- **Persistent tour store adapters** — Postgres, Firestore, Supabase, and a `zustand`-based adapter for local-only apps.
+- **Native provider adapters** — Anthropic's Messages API and Google's Gemini API. Same `LLMClient` shape; consumers switch by replacing one line.
+- **Preflight validation** — a CI-friendly script that walks your registry and confirms every declared `completionEvent` is actually emitted somewhere, and every `<Guidable>` id has a matching manifest entry.
 
-Try the suggestion buttons in the assistant panel — or type your own request. Off-topic prompts get a chat reply instead of a tour, because the planner is instructed to return `kind: "chat"` when no combination of registered actions matches.
+### Medium-term
 
-Once a tour is planned you can:
+- **Right-click "record a tour"** — an author mode where a product manager clicks through a workflow and Docent records it as a `SavedTour`, complete with LLM-generated instruction text they can edit. Sharable link. No developer time required to add a canned tour.
+- **`kind: "execute"` mode** — for steps the app trusts the assistant to perform on the user's behalf (with a confirm step for anything destructive). Same registry, same guardrails, but the runtime clicks the button instead of pointing at it.
+- **Semantic search over saved tours** — an embeddings adapter so that *"how did we do this last time?"* surfaces a matching saved tour before hitting the LLM.
+- **Multi-surface renderers** — the engine is renderer-agnostic. Ship a native `Popover` renderer for people who want to drop react-joyride, plus a "chat only" renderer that just narrates the tour without spotlights.
+- **First-class vector-search intents** — instead of matching user phrases against `intents: string[]` with substring hints in the prompt, embed the intent list once at registry time and let the planner do cheap similarity match before it ever calls the LLM.
 
-- **Save it.** Click "Save" and the tour is stored (localStorage in the demo). It appears in the *Saved tours* list and can be re-run against future work orders with no LLM call.
-- **Revise it.** "Revise with AI" applies a natural-language edit to the whole plan; the per-step "Edit" button constrains the LLM to just that step. Both go through the same schema and registry guardrails as fresh planning.
-- **Replay it.** Clicking "Replay" on a saved tour skips the LLM entirely. If the app's UI has drifted since save time, the demo tells you the tour is stale and offers to plan a new one.
+### Long-term (the vision from the chat this started as)
+
+- **Wiki generation** — every capability already has `name`, `description`, and a linked step list. That's a documentation article, minus the writing. Ship a `docent-ai/wiki` package that renders it, keeps it linked to the capability id, and flags drift when the workflow changes.
+- **In-app courses / practice mode** — string capabilities together into learning modules where the user is asked to complete a real task; the runtime observes application events to know they actually did it. Flight-simulator for your product.
+- **Product dashboards keyed by capability** — replace "page views" with "capability adoption": eligible users, discovered, attempted, completed, help-request rate. Analytics stops being about pages and starts being about *what people are trying to do*.
+
+The unifying abstraction isn't "tour" or "help article" — it's a **product capability with explainable, executable, and measurable workflows**.
+
+## How Docent fits with react-joyride
+
+react-joyride is the visual layer (spotlight, tooltip, arrow). Docent owns everything else — the LLM contract, the plan schema, the element-waiting engine, completion events, save/revise/replay, provider adapters. If you ever want a different visual treatment, replace the renderer; the rest of your app is untouched.
 
 ## Adding a provider
 
-Implement `LLMClient` for the wire format you need. The planner's job is done by `buildPlannerMessages(input)` — feed those messages into your provider's `chat.completions` (or equivalent), request JSON that conforms to `tourPlanJsonSchema`, and validate with `tourPlanSchema`.
+Anything that speaks `chat/completions` works via the built-in adapter — just point `baseUrl` at it. To add a native provider (Anthropic Messages, Gemini, a proxy):
 
 ```ts
-import type { LLMClient } from "ai-joyride";
-import { buildPlannerMessages, tourPlanJsonSchema, tourPlanSchema } from "ai-joyride";
+import type { LLMClient } from "docent-ai";
+import { buildPlannerMessages, tourPlanJsonSchema, tourPlanSchema } from "docent-ai";
 
 export function createAnthropicClient(opts: { apiKey: string; model: string }): LLMClient {
   return {
     async planTour(input, callOpts) {
-      const messages = buildPlannerMessages(input);
+      const [system, user] = buildPlannerMessages(input);
       const res = await fetch("https://api.anthropic.com/v1/messages", {
         method: "POST",
         signal: callOpts?.signal,
@@ -199,21 +204,19 @@ export function createAnthropicClient(opts: { apiKey: string; model: string }): 
         body: JSON.stringify({
           model: opts.model,
           max_tokens: 2048,
-          system: messages[0]!.content,
-          messages: [{ role: "user", content: messages[1]!.content }],
-          tools: [
-            {
-              name: "emit_tour_plan",
-              description: "Emit the final TourPlan.",
-              input_schema: tourPlanJsonSchema,
-            },
-          ],
+          system: system.content,
+          messages: [{ role: "user", content: user.content }],
+          tools: [{
+            name: "emit_tour_plan",
+            description: "Emit the final TourPlan.",
+            input_schema: tourPlanJsonSchema,
+          }],
           tool_choice: { type: "tool", name: "emit_tour_plan" },
         }),
       });
       const json = await res.json();
-      const raw = json.content.find((b: any) => b.type === "tool_use")?.input;
-      return tourPlanSchema.parse(raw);
+      const input_ = json.content.find((b: any) => b.type === "tool_use")?.input;
+      return tourPlanSchema.parse(input_);
     },
   };
 }
@@ -233,4 +236,3 @@ pnpm demo
 MIT.
 
 [react-joyride]: https://react-joyride.com
-[OpenRouter]: https://openrouter.ai

@@ -1,11 +1,11 @@
 import * as React from "react";
 import {
-  AIJoyrideProvider,
+  DocentProvider,
   useActions,
   useCapability,
-} from "ai-joyride/react";
-import { createOpenAICompatClient } from "ai-joyride/openai-compat";
-import { createLocalStorageTourStore, type LLMClient, type TourStore } from "ai-joyride";
+} from "docent-ai/react";
+import { createOpenAICompatClient } from "docent-ai/openai-compat";
+import { createLocalStorageTourStore, type LLMClient, type TourStore } from "docent-ai";
 
 import { ByokModal, clearByok, loadByok, saveByok, type ByokConfig } from "./ByokModal";
 import { AssistantPanel } from "./AssistantPanel";
@@ -91,7 +91,7 @@ function ConfiguredApp({
             apiKey: byok.apiKey,
             model: byok.model,
             referer: typeof window !== "undefined" ? window.location.origin : undefined,
-            title: "ai-joyride demo",
+            title: "docent-ai demo",
           }),
     [byok.apiKey, byok.model],
   );
@@ -99,7 +99,7 @@ function ConfiguredApp({
   const store = React.useMemo<TourStore>(() => createLocalStorageTourStore(), []);
 
   return (
-    <AIJoyrideProvider
+    <DocentProvider
       client={client}
       store={store}
       getCurrentRoute={() => (route === "aerotag" ? "/workorders/WO-3391" : "/pixelforge")}
@@ -127,7 +127,7 @@ function ConfiguredApp({
         </main>
         <AssistantPanel onClearKey={onClearKey} appName={route} />
       </div>
-    </AIJoyrideProvider>
+    </DocentProvider>
   );
 }
 
@@ -152,7 +152,7 @@ function PixelForgeRegistrar() {
 function SideNav({ route, onRoute }: { route: Route; onRoute: (r: Route) => void }) {
   return (
     <nav className="w-56 border-r border-slate-200 bg-white p-4 text-sm">
-      <div className="mb-4 text-lg font-semibold">ai-joyride</div>
+      <div className="mb-4 text-lg font-semibold">docent-ai</div>
       <div className="mb-2 text-xs uppercase tracking-widest text-slate-400">Demos</div>
       <ul className="space-y-1">
         <NavItem

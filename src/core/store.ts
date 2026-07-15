@@ -33,7 +33,7 @@ export function createLocalStorageTourStore(opts?: {
   now?: () => string;
   genId?: () => string;
 }): TourStore {
-  const key = opts?.key ?? "ai-joyride.tours";
+  const key = opts?.key ?? "docent-ai.tours";
   const storage = opts?.storage ?? (typeof localStorage !== "undefined" ? localStorage : undefined);
   const now = opts?.now ?? (() => new Date().toISOString());
   const genId =

@@ -1,7 +1,7 @@
 {
-  "name": "ai-joyride",
+  "name": "docent-ai",
   "version": "0.1.0",
-  "description": "AI-planned, capability-scoped guided tours for React apps, rendered with react-joyride.",
+  "description": "AI-planned, capability-scoped guided tours for React apps. The docent for your product.",
   "license": "MIT",
   "type": "module",
   "sideEffects": false,
@@ -36,7 +36,7 @@
     "typecheck": "tsc --noEmit",
     "test": "vitest run",
     "test:watch": "vitest",
-    "demo": "pnpm --filter aerotag-demo dev"
+    "demo": "pnpm --filter docent-ai-demo dev"
   },
   "peerDependencies": {
     "react": ">=18",

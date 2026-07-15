@@ -1,5 +1,5 @@
-export { AIJoyrideProvider, useAIJoyride } from "./Provider";
-export type { AIJoyrideProviderProps, AIJoyrideContextValue } from "./Provider";
+export { DocentProvider, useDocent } from "./Provider";
+export type { DocentProviderProps, DocentContextValue } from "./Provider";
 export { Guidable } from "./Guidable";
 export { useAction, useActions } from "./useAction";
 export { useCapability } from "./useCapability";

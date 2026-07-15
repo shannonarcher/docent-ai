@@ -3,7 +3,7 @@ import react from "@vitejs/plugin-react";
 import path from "node:path";
 
 // `BASE_PATH` lets GitHub Actions inject the repo path at build time
-// (e.g. `/ai-joyride/`). Locally it stays "/" so `pnpm dev` works.
+// (e.g. `/docent-ai/`). Locally it stays "/" so `pnpm dev` works.
 const base = process.env.BASE_PATH ?? "/";
 
 export default defineConfig({
@@ -11,9 +11,9 @@ export default defineConfig({
   plugins: [react()],
   resolve: {
     alias: {
-      "ai-joyride/react": path.resolve(__dirname, "../src/react/index.ts"),
-      "ai-joyride/openai-compat": path.resolve(__dirname, "../src/adapters/openai-compat.ts"),
-      "ai-joyride": path.resolve(__dirname, "../src/core/index.ts"),
+      "docent-ai/react": path.resolve(__dirname, "../src/react/index.ts"),
+      "docent-ai/openai-compat": path.resolve(__dirname, "../src/adapters/openai-compat.ts"),
+      "docent-ai": path.resolve(__dirname, "../src/core/index.ts"),
     },
   },
   server: {

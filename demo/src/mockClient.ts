@@ -4,7 +4,7 @@ import type {
   LLMClient,
   PlannerInput,
   TourPlan,
-} from "ai-joyride";
+} from "docent-ai";
 
 // ─── AeroTag plans ──────────────────────────────────────────────────────────
 

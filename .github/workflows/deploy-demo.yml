@@ -1,4 +1,4 @@
-name: Deploy AeroTag demo to GitHub Pages
+name: Deploy demo to GitHub Pages
 
 on:
   push:
@@ -35,7 +35,7 @@ jobs:
       - name: Build demo
         env:
           BASE_PATH: /${{ github.event.repository.name }}/
-        run: pnpm --filter aerotag-demo build
+        run: pnpm --filter docent-ai-demo build
 
       - name: Add .nojekyll and 404 fallback
         run: |

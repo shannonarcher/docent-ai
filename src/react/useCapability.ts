@@ -1,9 +1,9 @@
 import * as React from "react";
 import type { Capability } from "../core/types";
-import { useAIJoyride } from "./Provider";
+import { useDocent } from "./Provider";
 
 export function useCapability(cap: Capability) {
-  const { registry } = useAIJoyride();
+  const { registry } = useDocent();
   const capRef = React.useRef(cap);
   capRef.current = cap;
 

@@ -1,6 +1,6 @@
 import * as React from "react";
 import type { SavedTour } from "../core/store";
-import { useAIJoyride } from "./Provider";
+import { useDocent } from "./Provider";
 
 export type UseSavedToursResult = {
   tours: SavedTour[];
@@ -10,7 +10,7 @@ export type UseSavedToursResult = {
 };
 
 export function useSavedTours(): UseSavedToursResult {
-  const { store } = useAIJoyride();
+  const { store } = useDocent();
   const [tours, setTours] = React.useState<SavedTour[]>([]);
   const [loading, setLoading] = React.useState(false);
 

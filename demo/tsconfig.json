@@ -15,9 +15,9 @@
     "allowImportingTsExtensions": false,
     "baseUrl": ".",
     "paths": {
-      "ai-joyride": ["../src/core/index.ts"],
-      "ai-joyride/react": ["../src/react/index.ts"],
-      "ai-joyride/openai-compat": ["../src/adapters/openai-compat.ts"]
+      "docent-ai": ["../src/core/index.ts"],
+      "docent-ai/react": ["../src/react/index.ts"],
+      "docent-ai/openai-compat": ["../src/adapters/openai-compat.ts"]
     }
   },
   "include": ["src", "vite.config.ts"]

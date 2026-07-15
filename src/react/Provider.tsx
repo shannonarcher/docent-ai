@@ -4,7 +4,7 @@ import { createRegistry, type Registry } from "../core/registry";
 import type { TourStore } from "../core/store";
 import type { LLMClient, TourEvent } from "../core/types";
 
-export type AIJoyrideProviderProps = {
+export type DocentProviderProps = {
   client: LLMClient;
   store?: TourStore;
   onEvent?: (event: TourEvent) => void;
@@ -14,7 +14,7 @@ export type AIJoyrideProviderProps = {
   children: React.ReactNode;
 };
 
-export type AIJoyrideContextValue = {
+export type DocentContextValue = {
   registry: Registry;
   bus: CompletionEventBus;
   client: LLMClient;
@@ -25,9 +25,9 @@ export type AIJoyrideContextValue = {
   getUserRole?: () => string | undefined;
 };
 
-const AIJoyrideContext = React.createContext<AIJoyrideContextValue | null>(null);
+const DocentContext = React.createContext<DocentContextValue | null>(null);
 
-export function AIJoyrideProvider({
+export function DocentProvider({
   client,
   store,
   onEvent,
@@ -35,13 +35,13 @@ export function AIJoyrideProvider({
   getCurrentContext,
   getUserRole,
   children,
-}: AIJoyrideProviderProps) {
+}: DocentProviderProps) {
   const registry = React.useMemo(() => createRegistry(), []);
   const bus = React.useMemo(() => createCompletionEventBus(), []);
   const emitRef = React.useRef(onEvent);
   emitRef.current = onEvent;
 
-  const value = React.useMemo<AIJoyrideContextValue>(
+  const value = React.useMemo<DocentContextValue>(
     () => ({
       registry,
       bus,
@@ -56,12 +56,12 @@ export function AIJoyrideProvider({
   );
 
   return (
-    <AIJoyrideContext.Provider value={value}>{children}</AIJoyrideContext.Provider>
+    <DocentContext.Provider value={value}>{children}</DocentContext.Provider>
   );
 }
 
-export function useAIJoyride(): AIJoyrideContextValue {
-  const ctx = React.useContext(AIJoyrideContext);
-  if (!ctx) throw new Error("useAIJoyride must be used inside <AIJoyrideProvider>");
+export function useDocent(): DocentContextValue {
+  const ctx = React.useContext(DocentContext);
+  if (!ctx) throw new Error("useDocent must be used inside <DocentProvider>");
   return ctx;
 }

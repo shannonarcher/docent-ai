@@ -1,5 +1,5 @@
 import * as React from "react";
-import { Guidable } from "ai-joyride/react";
+import { Guidable } from "docent-ai/react";
 import { workOrder } from "./data";
 import { useAeroTagBus } from "../bus";
 

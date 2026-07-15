@@ -45,7 +45,7 @@ importers:
 
   demo:
     dependencies:
-      ai-joyride:
+      docent-ai:
         specifier: workspace:*
         version: link:..
       react:

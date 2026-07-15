@@ -1,4 +1,4 @@
-import type { Capability, GuidableAction } from "ai-joyride";
+import type { Capability, GuidableAction } from "docent-ai";
 
 export const guidableActions: GuidableAction[] = [
   {

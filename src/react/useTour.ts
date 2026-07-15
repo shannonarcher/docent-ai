@@ -8,7 +8,7 @@ import type {
   EngineState,
   TourPlan,
 } from "../core/types";
-import { useAIJoyride } from "./Provider";
+import { useDocent } from "./Provider";
 
 export type AskArgs = {
   prompt: string;
@@ -61,7 +61,7 @@ export function useTour({ renderer, waitForStepTimeoutMs }: UseTourOptions): Use
     getCurrentRoute,
     getCurrentContext,
     getUserRole,
-  } = useAIJoyride();
+  } = useDocent();
 
   const [state, setState] = React.useState<EngineState>({ name: "idle" });
   const [plan, setPlan] = React.useState<TourPlan | null>(null);

@@ -1,4 +1,4 @@
-# How AeroTag wires up ai-joyride
+# How AeroTag wires up docent-ai
 
 This walkthrough follows the code in this `demo/` folder end to end. It's the shortest path from "the user types a question" to "a real control in the DOM gets a spotlight." Read it with the source open — every section names the file and function.
 
@@ -6,7 +6,7 @@ The wiring has five moving parts:
 
 1. **Declare capabilities and actions** — the things a user can do in this product, and the UI controls they map to (`src/data.ts`). Capabilities go through `useCapability` and actions through `useActions` — both at the app root, so the planner always sees the full manifest even when a control is behind a closed dialog.
 2. **Wrap real controls with `<Guidable>`** — attach a DOM ref for each registered action id, so the engine can locate and highlight it when its turn comes (`src/WorkOrder.tsx`).
-3. **Configure the provider** — hand ai-joyride an `LLMClient` and a `TourStore` (`src/App.tsx`).
+3. **Configure the provider** — hand docent-ai an `LLMClient` and a `TourStore` (`src/App.tsx`).
 4. **Drive the tour from the assistant** — ask, revise, save, replay (`src/AssistantPanel.tsx`).
 5. **BYOK** — collect the API key in the browser and never route it through a server (`src/ByokModal.tsx`).
 
@@ -88,13 +88,13 @@ const openMenu = () => {
 };
 ```
 
-`bus` comes from `useAeroTagBus()` (thin wrapper over `useAIJoyride().bus` in `src/bus.ts`). The engine `waitFor`s on the same string and moves on the moment it fires.
+`bus` comes from `useAeroTagBus()` (thin wrapper over `useDocent().bus` in `src/bus.ts`). The engine `waitFor`s on the same string and moves on the moment it fires.
 
 The three flows share the Actions menu and each has its own dialog: **Issue an 8130-3** (nine steps, form type / dual release / Block 12 / Block 14a / auth / sign / issue), **Log a nonroutine finding** (six steps, ATA chapter / severity / description / save), and **Return to technician** (four steps, reason / send back). Same registry, same engine — the planner routes to the right one based on how the user phrases the ask.
 
 ## 3. Configure the provider
 
-`AIJoyrideProvider` glues an `LLMClient` (planner), a `TourStore` (saved tours), and some context callbacks together. It also creates the internal registry and completion event bus.
+`DocentProvider` glues an `LLMClient` (planner), a `TourStore` (saved tours), and some context callbacks together. It also creates the internal registry and completion event bus.
 
 ```tsx
 // src/App.tsx
@@ -112,7 +112,7 @@ const client = React.useMemo<LLMClient>(
 const store = React.useMemo<TourStore>(() => createLocalStorageTourStore(), []);
 
 return (
-  <AIJoyrideProvider
+  <DocentProvider
     client={client}
     store={store}
     getCurrentRoute={() => "/workorders/WO-3391"}
@@ -124,7 +124,7 @@ return (
     getUserRole={() => "inspector.authorized"}
   >
     …
-  </AIJoyrideProvider>
+  </DocentProvider>
 );
 ```
 

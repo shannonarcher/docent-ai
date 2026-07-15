@@ -1,6 +1,6 @@
 import * as React from "react";
 import type { GuidableAction } from "../core/types";
-import { useAIJoyride } from "./Provider";
+import { useDocent } from "./Provider";
 
 type GuidableProps = Omit<GuidableAction, "id"> & {
   id: string;
@@ -23,7 +23,7 @@ export function Guidable({
   style,
   children,
 }: GuidableProps) {
-  const { registry } = useAIJoyride();
+  const { registry } = useDocent();
   const ref = React.useRef<HTMLElement | null>(null);
 
   React.useEffect(() => {

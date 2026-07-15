@@ -3,8 +3,8 @@ import {
   useJoyrideRenderer,
   useSavedTours,
   useTour,
-} from "ai-joyride/react";
-import type { ChatTurn, SavedTour } from "ai-joyride";
+} from "docent-ai/react";
+import type { ChatTurn, SavedTour } from "docent-ai";
 
 type AppName = "aerotag" | "pixelforge";
 
@@ -337,7 +337,7 @@ function PlanEditor({
   onReviseStep,
   onSave,
 }: {
-  plan: import("ai-joyride").TourPlan;
+  plan: import("docent-ai").TourPlan;
   currentIndex: number | null;
   onReviseWhole: () => void;
   onReviseStep: (index: number) => void;

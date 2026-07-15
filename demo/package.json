@@ -1,5 +1,5 @@
 {
-  "name": "aerotag-demo",
+  "name": "docent-ai-demo",
   "private": true,
   "version": "0.0.0",
   "type": "module",
@@ -9,7 +9,7 @@
     "preview": "vite preview"
   },
   "dependencies": {
-    "ai-joyride": "workspace:*",
+    "docent-ai": "workspace:*",
     "react": "^18.3.1",
     "react-dom": "^18.3.1",
     "react-joyride": "^2.9.3"
